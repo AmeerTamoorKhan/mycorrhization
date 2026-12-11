@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mycorrhization · AMF microscopy simulator</title>
+<meta name="description" content="Biology-aware synthetic brightfield microscopy of arbuscular mycorrhizal roots: images only, reference-calibrated, reproducible, batch-scale.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="theme-color" content="#0e1117">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet lab instrument — exact, unhurried, specimen-first.
+   IDEA: a virtual microscope bench: the specimen fills the stage, the controls sit on the bench like knobs.
+   COLOUR: graphite panels; trypan-blue accent; violet for fungal settings; amber only for warnings. Inter Tight + Inter, JetBrains Mono for numbers.
+   LAYOUT: control rail left, stage right, tabs on top; rail becomes a drawer under 900 px. */
+:root{color-scheme:dark;--bg:#0e1117;--panel:#141922;--panel2:#1b212c;--line:#283041;--ink:#e7ecf3;--mute:#98a3b5;--blue:#5f9cff;--blue2:#9cc2ff;--violet:#a48cff;--ok:#6fcf97;--warn:#f2b45c;--bad:#ef6f6c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;display:grid;grid-template-columns:340px minmax(0,1fr);overflow:hidden}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px}
+/* rail */
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.brand{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.brand svg{width:40px;height:40px;flex:none}.brand h1{font-size:19px;letter-spacing:-.01em}.brand h1 b{color:var(--blue2);font-weight:700}.brand p{margin:2px 0 0;color:var(--mute);font-size:12px}
+.railtop{display:grid;gap:8px;padding:10px 16px 12px;border-bottom:1px solid var(--line)}
+.rail{overflow-y:auto;flex:1;padding:2px 0 30px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;padding:11px 16px;font:600 13.5px "Inter Tight";display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";color:var(--mute)}details[open]>summary::after{content:"–"}
+summary i{font-style:normal;font-weight:500;font-size:11px;color:var(--mute);margin-left:auto;margin-right:10px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 16px;align-items:center}
+.row>span{font-size:12.5px;color:#cfd6e2}.row output{font:12px "JetBrains Mono";color:var(--blue2);white-space:nowrap}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--blue);height:20px;margin:0}
+.row.select{grid-template-columns:1fr}.row.select select,.row.select input{margin-top:3px}
+.row.chk{grid-template-columns:auto 1fr;cursor:pointer}.row.chk input{width:16px;height:16px;accent-color:var(--violet)}
+.row.color{grid-template-columns:1fr auto}.row.color input{width:44px;height:26px;border:1px solid var(--line);border-radius:6px;background:none;padding:0}
+.chks{display:grid;grid-template-columns:1fr 1fr;padding:2px 0 6px}
+.adv{display:none}body.advanced .adv{display:grid}body.advanced .chks .adv{display:grid}
+.sub{font:600 11px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:10px 16px 2px}
+select,input[type=number],input[type=text],input[type=url],input[type=password],textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:34px;width:100%}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;background:var(--panel2);padding:3px;border-radius:9px;border:1px solid var(--line)}
+.seg button{border:0;background:none;border-radius:6px;padding:6px 4px;cursor:pointer;color:var(--mute);font-size:12.5px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#06101f;font-weight:600}
+.btn{background:var(--blue);color:#06101f;border:0;border-radius:9px;padding:9px 14px;font-weight:600;cursor:pointer;min-height:38px;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.small{min-height:30px;padding:5px 10px;font-size:12.5px}
+.btn.violet{background:var(--violet)}.btn.danger{background:transparent;border:1px solid var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+.note{font-size:11.5px;color:var(--mute);margin:0}
+.warnbox{padding:9px 12px;border:1px solid rgba(242,180,92,.5);background:rgba(242,180,92,.08);border-radius:9px;font-size:12.5px}
+.okbox{padding:9px 12px;border:1px solid rgba(111,207,151,.45);background:rgba(111,207,151,.07);border-radius:9px;font-size:12.5px}
+/* main */
+main{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;overflow:hidden}
+.tabs{display:flex;gap:2px;padding:6px 12px 0;background:var(--panel);border-bottom:1px solid var(--line);align-items:flex-end}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:9px 13px;font:600 13.5px "Inter Tight";cursor:pointer;min-height:40px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--blue)}
+.tabs .sp{flex:1}.tabs .stat{font:12px "JetBrains Mono";color:var(--mute);padding:0 6px 11px}
+#menuBtn{display:none}
+.page{display:none;overflow-y:auto}.page .wrap{max-width:1240px;margin:0 auto;padding:20px clamp(14px,3vw,34px) 60px}
+body[data-tab=sim] #page-sim,body[data-tab=refs] #page-refs,body[data-tab=cmp] #page-cmp,body[data-tab=data] #page-data,body[data-tab=qa] #page-qa,body[data-tab=docs] #page-docs{display:block}
+body[data-tab=sim] #page-sim,body[data-tab=cmp] #page-cmp{display:grid}
+.page h2{font-size:21px;margin:0 0 4px}.page h3{font-size:15px;margin:0 0 8px}.lead{color:var(--mute);margin:0 0 16px;max-width:85ch}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;align-content:start}.card.wide{grid-column:1/-1}
+@media (max-width:980px){.cards{grid-template-columns:1fr}}
+/* stage */
+#page-sim{grid-template-rows:minmax(0,1fr) auto;height:100%}
+.stage{position:relative;overflow:hidden;background:#07090d}
+.viewer{position:absolute;inset:0;cursor:grab;touch-action:none}.viewer:active{cursor:grabbing}.viewer canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.pill{background:rgba(10,13,19,.78);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:5px 10px;font:12px "JetBrains Mono";color:#cdd6e4}
+.zoomctl{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.zoomctl button{background:rgba(10,13,19,.78);border:1px solid rgba(255,255,255,.1);color:#dde5f0;border-radius:8px;min-width:34px;height:32px;cursor:pointer}
+.progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:transparent}.progress i{display:block;height:100%;width:0;background:var(--blue);transition:width .15s}
+.pix{position:absolute;right:12px;bottom:12px;pointer-events:none}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+.bar label{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--mute)}.bar input[type=number]{width:130px;min-height:34px}
+.bar .grow{flex:1}
+.warnline{font-size:12px;color:var(--warn)}
+/* refs */
+.drop{position:relative;display:grid;gap:4px;place-items:center;text-align:center;border:1.5px dashed var(--line);border-radius:12px;padding:22px 12px;cursor:pointer;color:var(--mute)}
+.drop.over,.drop:hover{border-color:var(--blue);color:var(--ink)}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}.drop u{color:var(--blue2)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.thumb{background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:grid;cursor:pointer;position:relative}
+.thumb img,.thumb canvas{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#000}
+.thumb .cap{padding:6px 8px;font-size:11.5px;display:grid;gap:3px}.thumb .cap b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thumb .cap span{color:var(--mute)}
+.thumb.sel{outline:2px solid var(--blue)}
+.tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}.tag.test{border-color:var(--warn);color:var(--warn)}.tag.cal{border-color:var(--blue);color:var(--blue2)}.tag.flag{border-color:var(--bad);color:var(--bad)}
+.thumb .x{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.t th{color:var(--mute);font-weight:500}table.t td.n{font-family:"JetBrains Mono";font-size:12px;text-align:right}
+.scroll{overflow-x:auto}
+/* compare */
+#page-cmp{grid-template-rows:auto minmax(0,1fr);height:100%}
+.cmpbar{display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}.cmpbar select{width:auto;min-width:220px}
+.cmpgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--line);min-height:0}.cmpgrid .stage{min-height:0}
+/* dataset */
+.mix{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 16px}
+.mix .row{padding:3px 0}
+.meter{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--violet))}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}.kv b{font-weight:500;color:var(--mute)}
+.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;align-items:end}
+.filters label{display:grid;gap:3px;font-size:12px;color:var(--mute)}
+.gbars{display:grid;gap:6px}.gbar{display:grid;grid-template-columns:140px 1fr 56px;gap:10px;align-items:center;font-size:12.5px}.gbar .meter i{background:var(--blue)}
+.gbar .meter.w i{background:var(--warn)}.gbar .meter.b i{background:var(--bad)}
+/* docs */
+.doc h2{font-size:19px;margin:26px 0 8px}.doc h3{margin:16px 0 6px}.doc p,.doc li{max-width:88ch;color:#d4dbe6}.doc code{background:var(--panel2);padding:1px 5px;border-radius:4px;font:12px "JetBrains Mono"}.doc pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;font:12px/1.5 "JetBrains Mono"}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1d2533;border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:13px;z-index:80;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:60;display:grid;grid-template-rows:auto 1fr}.modal .mh{display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}.modal .stage{min-height:0}
+@media (max-width:900px){body{grid-template-columns:1fr}aside{position:fixed;inset:0 auto 0 0;width:min(340px,88vw);z-index:50;transform:translateX(-100%);transition:transform .2s}body.drawer aside{transform:none}#menuBtn{display:block}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-tab="sim">
+<aside id="rail">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="lg" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#eaf6ff"/><stop offset=".7" stop-color="#bfe3ff"/><stop offset="1" stop-color="#7fb6f2"/></radialGradient></defs><circle cx="32" cy="32" r="29" fill="url(#lg)" stroke="#2c3a52" stroke-width="2"/><path d="M6 40 C18 30 40 26 60 18 L60 34 C42 40 22 44 8 54 Z" fill="#7aa6f5" opacity=".75"/><path d="M8 47 C20 38 42 32 60 26" stroke="#3b5fb8" stroke-width="1.2" fill="none" opacity=".8"/><g fill="#3a2a78"><circle cx="30" cy="38" r="4.2" opacity=".85"/><circle cx="27" cy="36" r="1.4"/><circle cx="33.5" cy="35.5" r="1.3"/><circle cx="31" cy="41.5" r="1.2"/><circle cx="44" cy="30" r="3" opacity=".7"/></g><path d="M18 46 C24 40 30 38 40 31 S52 24 58 22" stroke="#2a2266" stroke-width="1.6" fill="none"/></svg>
+    <div><h1>Mycor<b>rhization</b></h1><p>Biology-aware AMF microscopy simulator</p></div>
+  </div>
+  <div class="railtop">
+    <div class="seg" id="modeSeg" role="group" aria-label="Control level"><button aria-pressed="true" data-mode="simple">Simple</button><button aria-pressed="false" data-mode="advanced">Researcher</button></div>
+    <label class="row select" style="padding:0"><span>Scenario</span><select id="scenario"></select></label>
+  </div>
+  <div class="rail" id="controls"></div>
+</aside>
+<main>
+  <nav class="tabs" role="tablist">
+    <button id="menuBtn" aria-label="Controls">☰</button>
+    <button role="tab" data-tab="sim" aria-selected="true">Simulator</button>
+    <button role="tab" data-tab="refs" aria-selected="false">References</button>
+    <button role="tab" data-tab="cmp" aria-selected="false">Compare</button>
+    <button role="tab" data-tab="data" aria-selected="false">Dataset</button>
+    <button role="tab" data-tab="qa" aria-selected="false">Quality</button>
+    <button role="tab" data-tab="docs" aria-selected="false">Docs</button>
+    <span class="sp"></span><span class="stat" id="poolStat"></span>
+  </nav>
+
+  <section id="page-sim" class="page" aria-label="Simulator">
+    <div class="stage" id="simStage">
+      <div class="viewer" id="simViewer"><canvas></canvas></div>
+      <div class="hud" id="simHud"></div>
+      <div class="zoomctl"><button data-z="fit" title="Fit">Fit</button><button data-z="1" title="Actual pixels">1:1</button><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button></div>
+      <div class="pix pill" id="simPix" hidden></div>
+      <div class="progress"><i id="simProg"></i></div>
+    </div>
+    <div class="bar">
+      <label>Seed <input type="number" id="seed" min="0" step="1"></label>
+      <button class="btn ghost small" id="newSeed" title="New random seed">New seed</button>
+      <button class="btn" id="genBtn">Generate</button>
+      <label title="Re-render a fast preview while you move sliders"><input type="checkbox" id="live" checked> Live preview</label>
+      <label title="Vary biology and optics around the settings on every new seed"><input type="checkbox" id="domainRand"> Randomize</label>
+      <span class="grow"></span>
+      <span class="warnline" id="plaus"></span>
+      <select id="expFmt" style="width:auto"><option value="png">PNG (lossless)</option><option value="tiff">TIFF (lossless)</option><option value="jpeg">JPEG</option></select>
+      <button class="btn ghost small" id="expBtn">Export image</button>
+      <button class="btn ghost small" id="galBtn">Add to gallery</button>
+    </div>
+  </section>
+
+  <section id="page-refs" class="page" aria-label="Reference images"><div class="wrap">
+    <h2>Reference microscopy</h2>
+    <p class="lead">Drop real micrographs (TIFF, PNG, JPEG, BMP). Each one is analysed for resolution, root geometry, cell walls, staining, intensity, translucency, background, focus, noise and illumination, and the set becomes a reference appearance profile. Mark images you will test on as <b>held-out test</b>: they are never used for calibration.</p>
+    <div class="cards">
+      <div class="card">
+        <label class="drop" id="refDrop"><input id="refFiles" type="file" accept=".tif,.tiff,.png,.jpg,.jpeg,.bmp,image/*" multiple><b>Drop images here or <u>choose files</u></b><span class="note">Stays in your browser. Nothing is uploaded.</span></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <label class="row select" style="padding:0"><span>New images are</span><select id="refRole"><option value="cal">Calibration references</option><option value="test">Held-out test images</option></select></label>
+          <label class="row select" style="padding:0"><span>Objective of these images</span><select id="refMag"></select></label>
+        </div>
+        <p class="note" id="refStatus" role="status"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="btn ghost small" style="cursor:pointer">Import test hashes<input id="hashFile" type="file" accept=".txt" hidden></label><button class="btn ghost small" id="hashExport">Export test hashes</button><span class="note" id="hashCount"></span></div>
+      </div>
+      <div class="card">
+        <h3>Reference appearance profile</h3>
+        <div id="profileBox" class="note">No calibration references yet.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="applyProfile" disabled>Apply to simulator</button><button class="btn violet" id="calibrate" disabled>Calibrate (iterative)</button><label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="perImageProfiles" checked> Use every reference as its own microscope profile in batches</label></div>
+        <p class="note" id="calibStatus" role="status"></p>
+      </div>
+      <div class="card wide"><h3>Images</h3><div class="thumbs" id="refThumbs"></div></div>
+      <div class="card wide"><h3>Measurements</h3><div class="scroll" id="refTable"></div></div>
+    </div>
+  </div></section>
+
+  <section id="page-cmp" class="page" aria-label="Compare">
+    <div class="cmpbar"><span class="note">Left</span><select id="cmpLeft"></select><span class="note">Right</span><select id="cmpRight"></select><label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cmpSync" checked> Synchronised zoom &amp; pan</label><span class="grow"></span><span class="note" id="cmpStats"></span></div>
+    <div class="cmpgrid">
+      <div class="stage"><div class="viewer" id="cmpA"><canvas></canvas></div><div class="hud"><span class="pill" id="cmpALabel">—</span></div></div>
+      <div class="stage"><div class="viewer" id="cmpB"><canvas></canvas></div><div class="hud"><span class="pill" id="cmpBLabel">—</span></div></div>
+    </div>
+  </section>
+
+  <section id="page-data" class="page" aria-label="Dataset"><div class="wrap">
+    <h2>Dataset generation</h2>
+    <p class="lead">Generate from 10 to 100,000+ unique images with controlled variation. Each image gets its own seed, scenario, domain randomisation and (optionally) a reference microscope profile. Output is images only, plus a manifest of seeds and settings for reproducibility. Generation runs on all CPU cores in your browser; for very large runs or GPU refinement, use the Python backend (local or Colab).</p>
+    <div class="cards">
+      <div class="card">
+        <h3>Size and output</h3>
+        <div class="seg" id="countSeg"><button data-n="10">10</button><button data-n="100" aria-pressed="true">100</button><button data-n="1000">1,000</button><button data-n="10000">10,000</button><button data-n="100000">100,000</button></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          <label class="row select" style="padding:0"><span>Images</span><input type="number" id="dCount" min="1" value="100"></label>
+          <label class="row select" style="padding:0"><span>Base seed</span><input type="number" id="dSeed" min="0" value="20261210"></label>
+          <label class="row select" style="padding:0"><span>Format</span><select id="dFmt"><option value="png">PNG (lossless)</option><option value="tiff">TIFF (lossless)</option><option value="jpeg">JPEG 95</option></select></label>
+          <label class="row select" style="padding:0"><span>Resolution</span><select id="dRes"></select></label>
+          <label class="row select" style="padding:0"><span>Save to</span><select id="dDest"><option value="zip">ZIP downloads</option><option value="folder">A folder (Chrome/Edge)</option></select></label>
+          <label class="row select" style="padding:0"><span>Images per ZIP</span><input type="number" id="dPart" min="10" value="500"></label>
+        </div>
+        <label class="row" style="padding:0"><span>Domain randomisation</span><output></output><input type="range" id="dRand" min="0" max="1" step="0.05" value="0.6"></label>
+        <label class="row select" style="padding:0"><span>Custom resolution (W × H, used when Resolution is Custom)</span><input type="text" id="dCustom" value="1536 x 1152"></label>
+        <label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="dUseRefs" checked> Condition on reference profiles (when calibration references are loaded)</label>
+      </div>
+      <div class="card">
+        <h3>Composition</h3>
+        <p class="note">Relative weights of biological scenarios. Set everything to 0 to use the simulator settings for every image.</p>
+        <div class="mix" id="mix"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" id="mixEven">Even mix</button><button class="btn ghost small" id="mixZero">Clear</button></div>
+      </div>
+      <div class="card wide">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" id="dStart">Start</button><button class="btn ghost" id="dPause" disabled>Pause</button><button class="btn danger" id="dStop" disabled>Stop</button><button class="btn ghost" id="dResume" hidden>Resume previous job</button><span class="grow" style="flex:1"></span><span class="mono" id="dStat"></span></div>
+        <div class="meter"><i id="dBar"></i></div>
+        <p class="note" id="dNote" role="status"></p>
+      </div>
+      <div class="card wide">
+        <h3>Python backend (local or Google Colab GPU)</h3>
+        <p class="note">Runs the same engine headless on many cores, queues jobs that survive interruption, and optionally applies GPU appearance refinement that keeps every structure where the simulator put it. Start it with <code class="mono">tools/colab_backend.ipynb</code> (Colab) or <code class="mono">python -m backend.server</code> (local), then paste the address and key, or open the link it prints.</p>
+        <div style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;align-items:end"><label class="row select" style="padding:0"><span>Backend address</span><input type="url" id="gpuUrl" placeholder="https://xxxx.trycloudflare.com"></label><label class="row select" style="padding:0"><span>Access key</span><input type="password" id="gpuKey"></label><button class="btn ghost" id="gpuTest">Connect</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gpuRefine"> GPU appearance refinement</label><label class="note" style="display:flex;gap:6px;align-items:center">strength <input type="range" id="gpuStrength" min="0.05" max="0.45" step="0.01" value="0.18" style="width:120px"><output class="mono" id="gpuStrengthOut">0.18</output></label><button class="btn violet small" id="gpuSubmit" disabled>Run this dataset on the backend</button></div>
+        <div id="gpuJobs" class="note"></div>
+      </div>
+      <div class="card wide">
+        <h3>Gallery</h3>
+        <div class="filters">
+          <label>Search seed / scenario<input type="text" id="fText" placeholder="e.g. 1234 or paris"></label>
+          <label>Structure requested<select id="fStruct"><option value="">Any</option><option value="arbuscules">Arbuscules</option><option value="vesicles">Vesicles</option><option value="intraradical">Intraradical hyphae</option><option value="extraradical">Extraradical hyphae</option><option value="spores">Spores</option><option value="penetration">Penetration structures</option><option value="coils">Coils</option></select></label>
+          <label>Developmental stage<select id="fStage"><option value="">Any</option></select></label>
+          <label>Colonization<select id="fCol"><option value="">Any</option><option value="0-0.01">None</option><option value="0.01-0.35">Low</option><option value="0.35-0.7">Medium</option><option value="0.7-1.01">High</option></select></label>
+          <label>Staining profile<select id="fStain"><option value="">Any</option></select></label>
+          <label>Magnification<select id="fMag"><option value="">Any</option></select></label>
+          <label>Image quality<select id="fQual"><option value="">Any</option><option value="ok">No flags</option><option value="flag">Flagged</option></select></label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:4px"><span class="note" id="galCount"></span><span style="flex:1"></span><button class="btn ghost small" id="galZip">Download shown as ZIP</button><button class="btn ghost small" id="galClear">Clear gallery</button></div>
+        <div class="thumbs" id="galThumbs"></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section id="page-qa" class="page" aria-label="Quality"><div class="wrap">
+    <h2>Synthetic image quality</h2>
+    <p class="lead">Compares generated images with your calibration references: colour histograms, intensity, optical density, local texture (LBP), spatial frequency, edges, root and dense-structure statistics, diversity, and distribution distances in a microscopy feature embedding (Fréchet and kernel distances, the same estimators as FID/KID). Inception-based FID/KID run in the Python backend. These scores measure visual similarity only: they are not a substitute for biological verification by an expert.</p>
+    <div class="cards">
+      <div class="card"><h3>Run</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="row select" style="padding:0"><span>Generated set</span><select id="qSrc"><option value="fresh">Generate a fresh sample</option><option value="gallery">Gallery images</option></select></label><label class="row select" style="padding:0"><span>Fresh sample size</span><input type="number" id="qN" value="24" min="4" max="400"></label>
+        <label class="row select" style="padding:0"><span>Compare against</span><select id="qRef"><option value="cal">Calibration references</option><option value="test">Held-out test images (evaluation only)</option></select></label></div>
+        <button class="btn" id="qRun">Assess</button><p class="note" id="qStatus" role="status"></p></div>
+      <div class="card"><h3>Summary</h3><div id="qSummary" class="note">Not run yet.</div></div>
+      <div class="card wide"><h3>Distance by aspect <span class="note">(standardised mean difference; lower is closer)</span></h3><div class="gbars" id="qGroups"></div></div>
+      <div class="card wide"><h3>Flagged images</h3><div class="thumbs" id="qFlags"></div></div>
+    </div>
+  </div></section>
+
+  <section id="page-docs" class="page" aria-label="Documentation"><div class="wrap doc" id="docs"></div></section>
+</main>
+<script>
+/*ENGINE*/
+</script>
+<script>
+/*CODECS*/
+</script>
+<script>
+/*ANALYSIS*/
+</script>
+<script id="workerSrc" type="text/plain">
+/*WORKER*/
+</script>
+<script>
+/*DOCS*/
+</script>
+<script>
+/*APP*/
+</script>
+</body>
+</html>
