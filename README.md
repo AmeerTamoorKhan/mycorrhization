@@ -22,7 +22,7 @@ The app generates realistic brightfield micrographs of cleared, stained plant ro
 ## Run locally
 
 ```bash
-python build.py                       # -> dist/index.html (single self-contained file)
+python build.py                       # -> dist/index.html and ./index.html (single self-contained file)
 python -m http.server -d dist 8080    # open http://localhost:8080
 ```
 
@@ -70,7 +70,7 @@ tools/colab_backend.ipynb
 backend/               FastAPI server, jobs, refinement, metrics, sim2real
 ```
 
-Deployment: every push to `main` runs `.github/workflows/pages.yml`, which builds `dist/` and publishes it to GitHub Pages.
+Deployment: GitHub Pages serves the repository root of `main`. `python build.py` writes the single-file app to both `dist/index.html` and the root `index.html`. Commit the root file after changing `src/`, and the `check-build` workflow fails if you forget.
 
 ## Limits
 

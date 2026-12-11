@@ -1,0 +1,20 @@
+name: Check the published build
+# GitHub Pages serves index.html from the root of main. This check fails if someone edits src/ without running build.py.
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Engine smoke test
+        run: node tools/render_cli.js --seed 1 --out /tmp/smoke.png --width 256 --height 192
+      - name: Root index.html matches src/
+        run: |
+          python3 build.py
+          git diff --exit-code -- index.html || (echo "::error::Run python build.py and commit index.html"; exit 1)

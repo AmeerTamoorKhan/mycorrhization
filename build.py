@@ -20,3 +20,9 @@ for f in (root / "assets").glob("*"):
     shutil.copy(f, out / f.name)
 (out / ".nojekyll").write_text("")
 print(f"wrote dist/index.html ({len(html) / 1024:.0f} KiB)")
+
+# GitHub Pages serves the repository root of main ("Deploy from a branch"), so publish the built app there too.
+(root / "index.html").write_text(html, encoding="utf-8")
+(root / ".nojekyll").write_text("")
+shutil.copy(root / "assets" / "favicon.svg", root / "favicon.svg")
+print("wrote index.html at the repository root for GitHub Pages")
